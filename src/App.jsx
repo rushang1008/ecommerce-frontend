@@ -1,22 +1,73 @@
+import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
-import { useState } from 'react'
 
 function App() {
+  const [user, setUser] = useState(null)
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setUser(data.user)
+    })
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        setUser(session?.user ?? null)
+      }
+    )
+
+    return () => {
+      listener.subscription.unsubscribe()
+    }
+  }, [])
+
+  return (
+    <div style={{ padding: 20 }}>
+      {user ? (
+        <>
+          <h2>Welcome, {user.email}</h2>
+          <button onClick={() => supabase.auth.signOut()}>
+            Logout
+          </button>
+        </>
+      ) : (
+        <Auth />
+      )}
+    </div>
+  )
+}
+
+function Auth() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
-  const signup = async () => {
-    await supabase.auth.signUp({ email, password })
-    alert('Check your email')
+  const signUp = async () => {
+    const { error } = await supabase.auth.signUp({ email, password })
+    if (error) alert(error.message)
+    else alert('Check your email for confirmation')
+  }
+
+  const signIn = async () => {
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    })
+    if (error) alert(error.message)
   }
 
   return (
-    <div>
-      <h1>E-Commerce App</h1>
+    <>
+      <h2>Login / Signup</h2>
       <input placeholder="Email" onChange={e => setEmail(e.target.value)} />
-      <input placeholder="Password" type="password" onChange={e => setPassword(e.target.value)} />
-      <button onClick={signup}>Signup</button>
-    </div>
+      <br />
+      <input
+        type="password"
+        placeholder="Password"
+        onChange={e => setPassword(e.target.value)}
+      />
+      <br />
+      <button onClick={signIn}>Login</button>
+      <button onClick={signUp}>Signup</button>
+    </>
   )
 }
 
